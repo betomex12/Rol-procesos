@@ -3,7 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cloud,
-  Download,
+  ImageDown,
   LogOut,
   Search,
   Users,
@@ -26,7 +26,8 @@ interface FilterToolbarProps {
   onShiftWindow: (deltaDays: number) => void;
   onJumpToAnchor: () => void;
   onJumpToToday: () => void;
-  onExportCsv: () => void;
+  onExportImage: () => void;
+  isExporting: boolean;
   userEmail: string | null;
   authReady: boolean;
   isSyncing: boolean;
@@ -58,7 +59,8 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
   onShiftWindow,
   onJumpToAnchor,
   onJumpToToday,
-  onExportCsv,
+  onExportImage,
+  isExporting,
   userEmail,
   authReady,
   isSyncing,
@@ -95,11 +97,13 @@ export const FilterToolbar: React.FC<FilterToolbarProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={onExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={onExportImage}
+            disabled={isExporting}
+            title="Descargar imagen PNG de la cuadrícula de 21 días a partir de hoy"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            Exportar CSV
+            <ImageDown className="w-3.5 h-3.5" aria-hidden="true" />
+            {isExporting ? 'Generando imagen...' : 'Exportar imagen (21d)'}
           </button>
 
           {authReady && userEmail ? (

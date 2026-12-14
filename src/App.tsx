@@ -29,6 +29,7 @@ import {
   ShiftType,
   VacationPlan,
 } from './types/schedule';
+import { exportScheduleGridAsPng } from './utils/exportScheduleImage';
 import {
   addDays,
   auditDateRangeCoverage,
@@ -88,14 +89,14 @@ export default function App() {
   const [selectedOperatorId, setSelectedOperatorId] = useState<string>('all');
   const [showAllRoster, setShowAllRoster] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [windowStartDate, setWindowStartDate] = useState<string>(ANCHOR_DATE_KEY);
-  const [windowDays, setWindowDays] = useState<number>(14);
+  const [windowStartDate, setWindowStartDate] = useState<string>(() => formatDateKey(new Date()));
+  const [windowDays, setWindowDays] = useState<number>(21);
   const [calendarMonth, setCalendarMonth] = useState<{ year: number; monthIndex0: number }>(() => {
     const now = new Date();
     return { year: now.getFullYear(), monthIndex0: now.getMonth() };
   });
 
-  // Modals
+  // Modals & Export
   const [editingCell, setEditingCell] = useState<{
     operator: Operator;
     dateKey: string;
@@ -106,6 +107,7 @@ export default function App() {
     VacationModalInitialConfig | undefined
   >(undefined);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
 
   // Live 1-second ticker
   useEffect(() => {
@@ -503,27 +505,43 @@ export default function App() {
     setShow12hModal(true);
   };
 
-  const handleExportCsv = () => {
-    const header = ['Equipo', 'Nombre', 'Rol', ...visibleDateKeys];
-    const rows = visibleOperators.map((op) => {
-      const cells = visibleDateKeys.map((dk) => {
-        const shift = resolveOperatorShift(op, dk, overridesMap);
-        return shift.label;
+  const handleExportImage = async () => {
+    setIsExporting(true);
+    try {
+      const exportDateKeys = getDateRangeKeys(realTodayKey, 21);
+      let exportOps =
+        visibleOperators.length > 0
+          ? visibleOperators
+          : showAllRoster
+            ? OPERATORS
+            : PROCESS_OPERATORS;
+
+      if (!showAllRoster && selectedOperatorId === 'all' && !searchQuery.trim()) {
+        const replacementExtras = OPERATORS.filter((op) => {
+          if (op.isProcess || op.isVacant) return false;
+          return exportDateKeys.some((dk) => {
+            const ov = overridesMap.get(`${op.id}__${dk}`);
+            return Boolean(ov && !ov.isDefaultSeed);
+          });
+        });
+        if (replacementExtras.length > 0) {
+          exportOps = [...exportOps, ...replacementExtras];
+        }
+      }
+
+      await exportScheduleGridAsPng({
+        operators: exportOps,
+        startDateKey: realTodayKey,
+        daysCount: 21,
+        overridesMap,
       });
-      return [op.team, op.name, op.isProcess ? 'Procesos' : 'Operación', ...cells];
-    });
-    const csvContent = [header, ...rows]
-      .map((line) => line.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `rol_turnos_procesos_${windowStartDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    } catch (err) {
+      setBannerError(
+        err instanceof Error ? err.message : 'No se pudo generar la imagen de la cuadrícula.'
+      );
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -605,7 +623,8 @@ export default function App() {
                 monthIndex0: realNow.getMonth(),
               });
             }}
-            onExportCsv={handleExportCsv}
+            onExportImage={handleExportImage}
+            isExporting={isExporting}
             userEmail={user?.email || null}
             authReady={authReady}
             isSyncing={isSyncing}
