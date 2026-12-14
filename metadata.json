@@ -1,0 +1,8 @@
+{
+  "name": "Rol de Turnos — Personal de Procesos",
+  "description": "Gestión de horarios rotativos 2026-2027 para personal de procesos, seguimiento en tiempo real de quién está en turno, filtros por horario y apertura a turnos de 12 horas por vacaciones.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

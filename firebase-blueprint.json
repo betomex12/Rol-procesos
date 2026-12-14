@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "ShiftOverride": {
+      "title": "ShiftOverride",
+      "description": "Manual shift override for an operator on a specific date, including vacation and 12-hour shift coverage.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "operatorId": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "shiftType": {
+          "type": "string",
+          "enum": ["6:00", "14:00", "21:30", "descanso", "vacaciones", "12h_dia", "12h_noche", "custom"],
+          "maxLength": 20
+        },
+        "customLabel": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "startTime": {
+          "type": "string",
+          "pattern": "^(\\d{2}:\\d{2})?$",
+          "maxLength": 5
+        },
+        "endTime": {
+          "type": "string",
+          "pattern": "^(\\d{2}:\\d{2})?$",
+          "maxLength": 5
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "planId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "operatorId",
+        "date",
+        "shiftType",
+        "customLabel",
+        "startTime",
+        "endTime",
+        "note",
+        "planId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VacationPlan": {
+      "title": "VacationPlan",
+      "description": "Vacation period for a process operator and associated 12-hour coverage mode.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "operatorId": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "startDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "endDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "coverageMode": {
+          "type": "string",
+          "enum": ["12h_2_turnos", "manual", "sin_cobertura"],
+          "maxLength": 24
+        },
+        "dayCoverOperatorId": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]*$",
+          "maxLength": 64
+        },
+        "nightCoverOperatorId": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]*$",
+          "maxLength": 64
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "cancelled"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "operatorId",
+        "startDate",
+        "endDate",
+        "coverageMode",
+        "dayCoverOperatorId",
+        "nightCoverOperatorId",
+        "reason",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shiftOverrides/{overrideId}": {
+      "schema": {
+        "$ref": "#/entities/ShiftOverride"
+      },
+      "description": "Per-operator daily shift overrides owned by the authenticated supervisor."
+    },
+    "/vacationPlans/{planId}": {
+      "schema": {
+        "$ref": "#/entities/VacationPlan"
+      },
+      "description": "Vacation blocks and 12-hour shift coverage plans owned by the authenticated supervisor."
+    }
+  }
+}

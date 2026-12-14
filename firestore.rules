@@ -1,0 +1,278 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'beto.cha01@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidShiftType(t) {
+      return t is string && t.size() <= 20 && t in [
+        '6:00',
+        '14:00',
+        '21:30',
+        'descanso',
+        'vacaciones',
+        '12h_dia',
+        '12h_noche',
+        'custom'
+      ];
+    }
+
+    function isValidOperatorId(opId) {
+      return opId is string && opId.size() >= 2 && opId.size() <= 64 && opId.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidOptionalOperatorId(opId) {
+      return opId is string && opId.size() <= 64 && opId.matches('^[a-z0-9_]*$');
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeStr(t) {
+      return t is string && t.size() <= 5 && t.matches('^(\\d{2}:\\d{2})?$');
+    }
+
+    function isValidShiftOverride(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'operatorId',
+          'date',
+          'shiftType',
+          'customLabel',
+          'startTime',
+          'endTime',
+          'note',
+          'planId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'operatorId',
+          'date',
+          'shiftType',
+          'customLabel',
+          'startTime',
+          'endTime',
+          'note',
+          'planId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidOperatorId(data.operatorId)
+        && isValidDateStr(data.date)
+        && isValidShiftType(data.shiftType)
+        && data.customLabel is string && data.customLabel.size() <= 32
+        && isValidTimeStr(data.startTime)
+        && isValidTimeStr(data.endTime)
+        && data.note is string && data.note.size() <= 160
+        && data.planId is string && data.planId.size() <= 128 && data.planId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidShiftOverrideOnUpdate(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'operatorId',
+          'date',
+          'shiftType',
+          'customLabel',
+          'startTime',
+          'endTime',
+          'note',
+          'planId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'operatorId',
+          'date',
+          'shiftType',
+          'customLabel',
+          'startTime',
+          'endTime',
+          'note',
+          'planId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == existing().ownerId
+        && isValidOperatorId(data.operatorId)
+        && isValidDateStr(data.date)
+        && isValidShiftType(data.shiftType)
+        && data.customLabel is string && data.customLabel.size() <= 32
+        && isValidTimeStr(data.startTime)
+        && isValidTimeStr(data.endTime)
+        && data.note is string && data.note.size() <= 160
+        && data.planId is string && data.planId.size() <= 128 && data.planId.matches('^[a-zA-Z0-9_\\-]*$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVacationPlan(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'operatorId',
+          'startDate',
+          'endDate',
+          'coverageMode',
+          'dayCoverOperatorId',
+          'nightCoverOperatorId',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'operatorId',
+          'startDate',
+          'endDate',
+          'coverageMode',
+          'dayCoverOperatorId',
+          'nightCoverOperatorId',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidOperatorId(data.operatorId)
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.coverageMode is string && data.coverageMode.size() <= 24 && data.coverageMode in ['12h_2_turnos', 'manual', 'sin_cobertura']
+        && isValidOptionalOperatorId(data.dayCoverOperatorId)
+        && isValidOptionalOperatorId(data.nightCoverOperatorId)
+        && data.reason is string && data.reason.size() <= 160
+        && data.status is string && data.status.size() <= 16 && data.status in ['active', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVacationPlanOnUpdate(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'operatorId',
+          'startDate',
+          'endDate',
+          'coverageMode',
+          'dayCoverOperatorId',
+          'nightCoverOperatorId',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'operatorId',
+          'startDate',
+          'endDate',
+          'coverageMode',
+          'dayCoverOperatorId',
+          'nightCoverOperatorId',
+          'reason',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == existing().ownerId
+        && isValidOperatorId(data.operatorId)
+        && isValidDateStr(data.startDate)
+        && isValidDateStr(data.endDate)
+        && data.coverageMode is string && data.coverageMode.size() <= 24 && data.coverageMode in ['12h_2_turnos', 'manual', 'sin_cobertura']
+        && isValidOptionalOperatorId(data.dayCoverOperatorId)
+        && isValidOptionalOperatorId(data.nightCoverOperatorId)
+        && data.reason is string && data.reason.size() <= 160
+        && data.status is string && data.status.size() <= 16 && data.status in ['active', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /shiftOverrides/{overrideId} {
+      allow get: if isSignedIn() && isValidId(overrideId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(overrideId)
+        && isValidShiftOverride(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(overrideId)
+        && isValidShiftOverrideOnUpdate(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['shiftType', 'customLabel', 'startTime', 'endTime', 'note', 'planId', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(overrideId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /vacationPlans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(planId)
+        && isValidVacationPlan(incoming())
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(planId)
+        && isValidVacationPlanOnUpdate(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && (existing().status != 'cancelled' || isAdmin())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['startDate', 'endDate', 'coverageMode', 'dayCoverOperatorId', 'nightCoverOperatorId', 'reason', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(planId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}
